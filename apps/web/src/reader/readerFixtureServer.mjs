@@ -81,6 +81,7 @@ const consoleMessages = []
 const requestDiagnostics = []
 const apiDiagnostics = []
 let browserOrigin = ''
+let transformEvidence = data => data
 const fixture = (url, requestParams = {}) => {
   const requestedClipId = requestParams.clip || requestParams.clip_id || ''
   const requestedAnnotationId = requestParams.annotation || requestParams.annotation_id || ''
@@ -110,6 +111,11 @@ const fixture = (url, requestParams = {}) => {
 const contentTypes = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.mp4': 'video/mp4' }
 const server = createServer((req, res) => {
   const requestUrl = new URL(req.url, 'http://localhost')
+  if (/^\/api\/public\/clips\/synthetic-clip-[ab]\/poster$/.test(requestUrl.pathname)) {
+    res.writeHead(200, { 'Content-Type': 'image/png' })
+    res.end(posterBytes)
+    return
+  }
   if (requestUrl.pathname === '/fixtures/synthetic-cube.glb') {
     const model = readFileSync(modelPath)
     res.writeHead(200, { 'Content-Type': 'model/gltf-binary', 'Content-Length': model.length }); res.end(model); return
@@ -129,7 +135,12 @@ const server = createServer((req, res) => {
     }
     res.writeHead(200, { 'Content-Length': stat.length }); res.end(stat); return
   }
-  if (requestUrl.pathname.includes('/api/v1/public/evidence/objects/')) { res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify(fixture(requestUrl, Object.fromEntries(requestUrl.searchParams)))); return }
+  if (requestUrl.pathname.includes('/api/v1/public/evidence/objects/')) {
+    res.setHeader('Content-Type', 'application/json')
+    const params = Object.fromEntries(requestUrl.searchParams)
+    res.end(JSON.stringify(transformEvidence(fixture(requestUrl, params), params)))
+    return
+  }
   let filePath = resolve(distRoot, `.${requestUrl.pathname}`)
   if (!filePath.startsWith(`${distRoot}${sep}`) || !existsSync(filePath)) filePath = resolve(distRoot, 'index.html')
   res.setHeader('Content-Type', contentTypes[extname(filePath)] || 'application/octet-stream')
@@ -137,7 +148,8 @@ const server = createServer((req, res) => {
 })
 
 
-export async function startReaderFixture(port = 8801) {
+export async function startReaderFixture(port = 8801, transform = data => data) {
+  transformEvidence = transform
   await new Promise((done, reject) => { server.once('error', reject); server.listen(port, '127.0.0.1', done) })
   browserOrigin = `http://127.0.0.1:${server.address().port}`
   return { origin: browserOrigin, close: () => new Promise((done) => server.close(done)) }

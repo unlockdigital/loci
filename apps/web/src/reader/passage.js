@@ -43,13 +43,16 @@ export function passageParticipantPairs(timeline, videoId, startMs, endMs) {
     })
 }
 
-export function buildPassageSelection({ segments, timeline, videoId, startMs, endMs, exactLine, title = '', annotationId = null, clipId = null, buildUrl }) {
+export function buildPassageSelection({ segments, timeline, videoId, startMs, endMs, exactLine, title = '', annotationId = null, clipId = null, holdAttribution = false, buildUrl }) {
   const rows = exactLine ? [exactLine] : passageSegments(segments, startMs, endMs)
   if (!rows.length) return null
-  const start = Math.min(...rows.map(row => Number(row.start_ms)))
-  const end = Math.max(...rows.map(lineEnd))
-  const participantPairs = passageParticipantPairs(timeline, videoId, start, end)
-  const attribution = participantPairs.length
+  // Preserve complete published lines, but keep a clip's replay and citation
+  // inside its approved window even when a subtitle spans a picture edit.
+  const bounded = clipId && finite(startMs) !== null && finite(endMs) > finite(startMs)
+  const start = bounded ? finite(startMs) : Math.min(...rows.map(row => Number(row.start_ms)))
+  const end = bounded ? finite(endMs) : Math.max(...rows.map(lineEnd))
+  const participantPairs = holdAttribution ? [] : passageParticipantPairs(timeline, videoId, start, end)
+  const attribution = holdAttribution ? 'Clip speaker under review' : participantPairs.length
     ? `Public session timeline: ${participantPairs.map(pair => `${pair.name} — ${pair.date || 'Date unavailable'}`).join('; ')}`
     : 'Public session timeline: participant and date unavailable'
   return {
@@ -59,7 +62,7 @@ export function buildPassageSelection({ segments, timeline, videoId, startMs, en
     rawWindow: { startMs: finite(startMs), endMs: finite(endMs) },
     participantPairs, attribution,
     provenance: { label: 'Published transcript', qualification: 'Attribution follows the published session timeline.' },
-    url: buildUrl({ source: 'video', videoId, seekMs: start, annotationId }),
+    url: buildUrl({ source: clipId ? 'clip' : 'video', clipId, videoId, seekMs: start, annotationId }),
   }
 }
 

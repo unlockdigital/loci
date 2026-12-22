@@ -77,6 +77,7 @@ try {
       `single-window completion preserves the camera (${reducedMotion}): ${poseDistance(manualPose, singleCompletionPose)}`)
     // A manual scrub cancels guided playback while the explicit research pin
     // and its spatial annotation remain stable until replacement or Unpin.
+    await page.locator('.reader-inline-passage').getByRole('button', { name: 'Pin', exact: true }).click()
     const completedPassage = await page.locator('.reader-inline-passage').innerText()
     await page.locator('video.evidence-video-element').evaluate(node => { node.currentTime = 6.5 })
     await page.waitForFunction(() => {
@@ -103,6 +104,7 @@ try {
       'A new camera drag establishes the two-window continuity baseline')
 
     const eventStart = await page.evaluate(() => window.cameraContinuityViews.length)
+    await page.locator('.reader-inline-passage').getByRole('button', { name: 'Unpin', exact: true }).click()
     await pin.click()
     await page.waitForFunction(() => document.querySelector('video.evidence-video-element')?.currentTime > .05)
     assert.equal(await pin.getAttribute('aria-current'), 'true')
@@ -178,6 +180,7 @@ try {
       const media = document.querySelector('video.evidence-video-element')
       return media && !media.paused && media.currentTime >= 4.5 && media.currentTime < 5.8
     }, null, { timeout: 5000 })
+    await page.locator('.reader-inline-passage').getByRole('button', { name: 'Pin', exact: true }).click()
     const guidedPassage = await page.locator('.reader-inline-passage').innerText()
     await page.locator('video.evidence-video-element').evaluate(node => { node.currentTime = 6.5 })
     await page.waitForFunction(() => {

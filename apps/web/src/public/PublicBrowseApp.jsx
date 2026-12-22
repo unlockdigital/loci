@@ -2,10 +2,8 @@ import { semanticFitTier } from '../lib/searchPresentation'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import ErrorState, { buildErrorState } from '../components/ErrorState'
-import PublicStatsPanel from '../components/PublicStatsPanel'
 import SearchAutosuggest from '../components/SearchAutosuggest'
 import { getPublicObjectsPage, getPublicProjects, resolveApiUrl, resolvePublicObjectPosterUrl, searchPublicSegments } from '../lib/api'
-import BrandLockup from '../components/BrandLockup'
 import BrandMotion from '../components/BrandMotion'
 import { PUBLIC_BROWSE_PATH, currentLocationKey, ensureLocationChangeEvents, navigateToPublicBrowse, navigateToUrl, subscribeToLocationChanges } from '../lib/navigation'
 import { buildPublicBrowsePageUrl, getPublicObjectPageButtons, normalizePublicObjectPageResponse, PUBLIC_OBJECT_PAGE_SIZE, readPublicObjectPage } from '../lib/publicObjectPager'
@@ -13,6 +11,7 @@ import { setPageMeta } from '../lib/seo'
 import './publicObjectPager.css'
 import '../reader/reader.css'
 import '../reader/search.css'
+import './collection.css'
 import { StudioSurfaceChrome, isStudioSurfaceEnabled, useStudioSurfaceTheme } from './studioSurface'
 
 const PUBLIC_MAIN_CONTENT_ID = 'public-main-content'
@@ -322,27 +321,7 @@ function ReadyCardPoster({ posterUrl, objectName }) {
   )
 }
 
-function ReadyCardPosterLink({ objectRow, label, onOpen, posterUrl }) {
-  const evidenceUrl = normalizeEvidenceUrl(objectRow?.evidence_url)
 
-  if (!evidenceUrl) {
-    return <ReadyCardPoster posterUrl={posterUrl} objectName={objectRow?.name || 'Published object'} />
-  }
-
-  return (
-    <a
-      className="public-library-card-poster-link"
-      href={evidenceUrl}
-      aria-label={label}
-      onClick={(event) => {
-        event.preventDefault()
-        onOpen(objectRow)
-      }}
-    >
-      <ReadyCardPoster posterUrl={posterUrl} objectName={objectRow?.name || 'Published object'} />
-    </a>
-  )
-}
 
 function ActionEmptyState({ title, text, actionLabel, onAction }) {
   return (
@@ -471,7 +450,12 @@ export default function PublicBrowseApp() {
     setObjectPageError(null)
     setObjectsLoading(true)
     try {
-      const response = await getPublicObjectsPage({ projectId: projectId || undefined, page, pageSize: PUBLIC_OBJECT_PAGE_SIZE })
+      const params = { projectId: projectId || undefined, page }
+      const response = await getPublicObjectsPage({ ...params, pageSize: PUBLIC_OBJECT_PAGE_SIZE }).catch(error => {
+        // Older servers only accept three objects per page.
+        if (error.status !== 422) throw error
+        return getPublicObjectsPage({ ...params, pageSize: 3 })
+      })
       if (browsePageRequestIdRef.current !== requestId) return
       const normalized = normalizePublicObjectPageResponse(response)
       setObjects(normalized.items)
@@ -821,50 +805,20 @@ export default function PublicBrowseApp() {
           <StudioSurfaceChrome
             palette={palette}
             onToggle={toggle}
-            eyebrow={searchView ? '' : 'Loci · Public studio'}
-            title={searchView ? '' : 'Explore published objects'}
+            eyebrow=""
+            title=""
           />
         ) : null}
-        <div className="public-library-shell">
-        {!searchView ? <header className="public-library-hero">
-          <div className="public-library-hero-copy">
-            <a
-              className="surface-branding surface-branding-link public-library-branding"
-              href={PUBLIC_BROWSE_PATH}
-              aria-label="Go to the public homepage"
-              onClick={(event) => {
-                event.preventDefault()
-                navigateToPublicBrowse()
-              }}
-            >
-              <BrandLockup variant="horizontal" />
-              <p className="brand-tagline">Evidence, located.</p>
-            </a>
-            <h1>Explore objects through evidence, interpretation, and linked moments.</h1>
-            <p className="public-library-hero-text">
-              Choose a collection to narrow the objects, then open an evidence page to explore its synchronized video, transcript, and 3D context.
-            </p>
-          </div>
-
-          {/*
-           * Stats panel — Contract 2 of public-landing-session-2026-04-23.md.
-           * The shared PublicStatsPanel reads /api/v1/public/stats so this
-           * surface and the editorial landing at / render the SAME
-           * "X objects currently open for evidence review" sentence from the
-           * SAME endpoint. The previous three-card metric block displayed
-           * `objects.length` ("published objects") inflated by published
-           * rows that were missing one or more cascade gates — visitors
-           * would see "5 published objects" while only 1 evidence page
-           * actually loaded. That dishonesty pattern is retired here.
-           *
-           * If the founder later wants the "collections" count visible
-           * again, extend PublicStatsPanel with the project count rather
-           * than re-inlining a metric card in this component.
-           */}
-          <div className="public-library-metrics" aria-label="Published collection metrics">
-            <PublicStatsPanel />
-          </div>
-        </header> : null}
+        <div className={searchView ? "public-library-shell" : "public-library-shell collection-edition"}>
+        {!searchView && (
+          <header className="collection-title">
+            <h1>Collection</h1>
+            <span role="status" aria-live="polite">
+              {objectsLoading ? 'Loading…' : objectPageError ? '' :
+                `${objectPageMeta.total} ${objectPageMeta.total === 1 ? 'object' : 'objects'}`}
+            </span>
+          </header>
+        )}
 
         {browseError ? (
           <ErrorState
@@ -884,10 +838,10 @@ export default function PublicBrowseApp() {
           <div className="public-library-section-copy">
             {searchView ? <h1>Search recorded moments</h1> : <>
               <p className="kicker">Search the collection</p>
-              <h2>Find a word, phrase, or recorded moment and open it directly.</h2>
+              <h2>Search recorded interpretations</h2>
             </>}
             <p className="muted">
-              {searchView ? 'Search the recordings. Open a moment to inspect its evidence.' : 'Search published transcript moments with scene support and move straight into the matching evidence page.'}
+              {searchView ? 'Search the recordings. Open a moment to inspect its evidence.' : 'Search recorded interpretations.'}
             </p>
           </div>
 
@@ -903,7 +857,7 @@ export default function PublicBrowseApp() {
                 onClear={clearSearch}
                 clearLabel="Clear public search"
                 projectId={activeProjectId || undefined}
-                placeholder="Search published transcript moments"
+                placeholder="Search transcripts"
                 inputRef={searchInputRef}
                 inputProps={{ 'aria-label': 'Search published transcript moments' }}
               />
@@ -1045,6 +999,7 @@ export default function PublicBrowseApp() {
           <button
             type="button"
             className={[activeProjectId ? 'ghost' : '', 'motion-ink-underline'].filter(Boolean).join(' ')}
+            aria-pressed={!activeProjectId}
             onClick={() => handleProjectTabChange('')}
           >
             All collections
@@ -1054,6 +1009,7 @@ export default function PublicBrowseApp() {
               type="button"
               key={project.id}
               className={[activeProjectId === project.id ? '' : 'ghost', 'motion-ink-underline'].filter(Boolean).join(' ')}
+              aria-pressed={activeProjectId === project.id}
               onClick={() => handleProjectTabChange(project.id)}
             >
               {project.name}
@@ -1061,11 +1017,11 @@ export default function PublicBrowseApp() {
           ))}
         </section>
 
-        <section className="public-library-section" ref={browseSectionRef}>
+        <section className="public-library-section collection-list" ref={browseSectionRef} aria-label="Objects">
           <div className="public-library-section-header">
             <div className="public-library-section-copy">
               <p className="kicker">Browse objects</p>
-              <h2>Start with an object, then follow the evidence.</h2>
+              <h2>Explore the collection</h2>
               <p className="muted">
                 {activeProjectId
                   ? `Showing objects from ${projectById.get(activeProjectId)?.name || 'the selected collection'}.`
@@ -1111,7 +1067,7 @@ export default function PublicBrowseApp() {
               <button type="button" className="ghost" onClick={() => void loadObjectPage(objectPage, activeProjectId)}>Retry</button>
             </div>
           ) : objects.length ? (
-            <div key={objectPageMeta.page} className={`public-library-grid public-object-page-grid from-${pageDirection}`} aria-label={`Objects on page ${objectPageMeta.page}`}>
+            <div key={objectPageMeta.page} className={`collection-tiles from-${pageDirection}`} aria-label={`Objects on page ${objectPageMeta.page}`}>
               {objects.map((objectRow, index) => {
                 const project = projectById.get(objectRow.project_id)
                 const posterLabel = `Open evidence for ${objectRow.name}`
@@ -1127,30 +1083,28 @@ export default function PublicBrowseApp() {
                 }
 
                 return (
-                  <article
-                    key={objectRow.id}
-                    className="public-library-card ready text-led motion-browse-entry"
-                    style={buildMotionDelayStyle(index, 40, 120)}
-                  >
-                    <div className="public-library-card-header">
-                      <p className="kicker public-library-card-project-label">{project?.name || 'Collection'}</p>
-                    </div>
-                    <ReadyCardPosterLink
-                      objectRow={objectRow}
-                      label={posterLabel}
-                      onOpen={openObjectEvidence}
-                      posterUrl={resolvePublicObjectPosterUrl(normalizeOptionalText(objectRow.poster_url))}
-                    />
-                    <h3>{objectRow.name}</h3>
-                    <p className="public-library-card-summary">{browseSummary(objectRow)}</p>
-                    <div className="public-library-card-actions">
-                      <button type="button" className="search-result-button" aria-label={posterLabel} onClick={() => openObjectEvidence(objectRow)}>Open evidence</button>
-                      {objectRow.external_url ? (
-                        <a className="public-library-inline-link motion-ink-underline" href={objectRow.external_url} target="_blank" rel="noreferrer">
-                          Collection website
-                        </a>
-                      ) : null}
-                    </div>
+                  <article key={objectRow.id} className="collection-tile">
+                    <a className="collection-object" aria-label={posterLabel} href={normalizeEvidenceUrl(objectRow.evidence_url)}
+                      onClick={event => {
+                        if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+                        event.preventDefault()
+                        openObjectEvidence(objectRow)
+                      }}>
+                      <ReadyCardPoster posterUrl={resolvePublicObjectPosterUrl(normalizeOptionalText(objectRow.poster_url))} objectName={objectRow.name} />
+                      <div className="tile-meta">
+                        <div><h3>{objectRow.name}</h3>
+                          <small>{objectRow.annotation_count != null && objectRow.clip_count != null ?
+                            `${objectRow.annotation_count} annotations · ${objectRow.clip_count} clips` : project?.name}</small>
+                        </div>
+                        <span aria-hidden="true">→</span>
+                      </div>
+                    </a>
+                    <details className="tile-notes">
+                      <summary>Object details</summary>
+                      <strong>{project?.name}</strong>
+                      <p>{browseSummary(objectRow)}</p>
+                      {objectRow.external_url && <a href={objectRow.external_url} target="_blank" rel="noreferrer">Collection website ↗</a>}
+                    </details>
                   </article>
                 )
               })}

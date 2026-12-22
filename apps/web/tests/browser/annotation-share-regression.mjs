@@ -350,10 +350,6 @@ try {
     await page.getByRole('radio', { name, exact: true }).click()
     if (await menu.count() && await menu.evaluate(node => node.open)) await menu.locator(':scope > summary').click()
   }
-  const openPlaybackCitationContext = async () => {
-    const context = page.locator('.reader-playback-context')
-    if (await context.count() && !(await context.evaluate(node => node.open))) await context.locator(':scope > summary').click()
-  }
   const switchViewWhilePlaying = async (viewName, stage) => {
     const beforeMs = await video.evaluate(node => node.currentTime * 1000)
     await chooseStudioView(viewName)
@@ -464,8 +460,7 @@ try {
   const activeSource = await page.evaluate(() => document.querySelector('video.evidence-video-element')?.currentSrc)
   assert.ok(activeSource?.endsWith('/fixtures/synthetic-12s.mp4'), `second clip source identity mismatch: ${activeSource}`)
 
-  await openPlaybackCitationContext()
-  await page.locator('.studio-cite-slot').getByRole('button', { name: 'Copy link', exact: true }).click()
+  await page.locator('.reader-actions').getByRole('button', { name: 'Copy link', exact: true }).click()
   await page.getByText('Link copied.').waitFor({ state: 'visible' })
   const shareUrl = await page.evaluate(() => navigator.clipboard.readText())
   const parsedShare = new URL(shareUrl)
@@ -483,15 +478,15 @@ try {
   assert.equal(await page.getByRole('button', { name: /Clip 2.*00:06.*00:09/ }).getAttribute('aria-pressed'), 'true')
   assert.equal(await page.getByRole('button', { name: 'Vessel rim annotation', exact: true }).getAttribute('aria-current'), 'true', 'clip share reload must restore its spatial annotation')
 
-  await openPlaybackCitationContext()
-  await page.locator('.studio-cite-slot').getByRole('button', { name: 'Copy citation', exact: true }).click()
-  const dialog = page.getByRole('dialog', { name: 'Copy citation' })
+  await page.locator('.reader-actions').getByRole('button', { name: 'Cite', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: 'Cite passage' })
   await dialog.waitFor({ state: 'visible' })
   const citationText = await dialog.locator('textarea').inputValue()
   assert.match(citationText, /Synthetic Speaker/)
   assert.match(citationText, /Synthetic Vessel/)
   assert.match(citationText, /Second linked window/)
-  assert.match(citationText, /Synthetic segment two/)
+  assert.doesNotMatch(citationText, /Synthetic segment two|Excerpt:/)
+  assert.match(citationText, /00:06–00:09/)
   const citationLink = dialog.locator('a.evidence-citation-link')
   await citationLink.waitFor({ state: 'attached' })
   assert.equal(new URL(await citationLink.getAttribute('href')).searchParams.get('clip'), secondClip.id)
