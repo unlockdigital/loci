@@ -1,6 +1,6 @@
 # Visual authoring in the local demo
 
-[Watch the 3D Humanities Lab walkthrough](media/demo-authoring/loci-demo-authoring.mp4)
+[Watch the generated cube walkthrough](media/demo-authoring/loci-demo-authoring.mp4?raw=1)
 or read its [timed text description](media/demo-authoring/transcript.md).
 
 This source includes a signed-in visual console for selecting a video range,
@@ -65,6 +65,10 @@ annotation in the console. To restore the public-only build:
 docker compose build web
 docker compose up -d --no-deps --wait web
 ```
+
+## Exchange multi-recording drafts
+
+Use the [shared editor and CLI guide](annotation-drafts.md) to label each clip, check a sequence, export it for review and load a revision as a new annotation.
 
 ## Scope and remaining work
 
