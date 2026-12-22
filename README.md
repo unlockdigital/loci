@@ -9,7 +9,7 @@ Loci connects points on 3D models to video evidence, timed transcripts, citation
 Use Docker Engine with Compose v2 or Docker Desktop, Python 3, internet access, and free ports 8000 and 8080. Clone the repository or open the root of a [release archive](https://github.com/3dhlab/loci/releases).
 
 ```sh
-git clone https://github.com/3dhlab/loci.git
+git clone https://github.com/unlockdigital/loci.git
 cd loci
 python3 scripts/demo/init-env.py
 docker compose build
@@ -22,7 +22,7 @@ python3 scripts/demo/verify.py
 
 From a release archive, start at `python3 scripts/demo/init-env.py`. Use `docker-compose` if that is your Compose v2 command.
 
-Open [localhost:8080/public](http://localhost:8080/public), select **Demo cube**, and choose an annotation. The [demo guide](docs/demo.md) covers setup details, upgrades, API authoring and replacing the sample content. The [authoring guide](docs/demo-authoring.md) enables the optional visual console.
+Open [localhost:8080/public](http://localhost:8080/public), select **Demo cube**, and choose an annotation. The [demo guide](docs/demo.md) covers setup details, upgrades, API authoring and replacing the sample content. The [authoring guide](docs/demo-authoring.md) enables the optional visual console. Use the [editor and CLI](docs/annotation-drafts.md) to prepare a sequence with several recordings.
 
 ## Documentation
 
