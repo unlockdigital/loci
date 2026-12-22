@@ -1,12 +1,20 @@
 import { useEffect, useState } from 'react'
 
 export function Icon({ name }) {
+  if (name === 'next') return (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+      <path d="M5 5.5 15.5 12 5 18.5Z" />
+      <rect x="16.5" y="5.5" width="2.5" height="13" rx=".7" />
+    </svg>
+  )
   const paths = { play: <path d="m8 5 11 7-11 7z" fill="currentColor" stroke="none" />, pause: <path d="M8 5v14M16 5v14" strokeWidth="4" />, speaker: <><path d="M3 9h4l5-4v14l-5-4H3z"/><path d="M16 8q5 4 0 8M19 5q8 7 0 14"/></>, muted: <><path d="M3 9h4l5-4v14l-5-4H3z"/><path d="m16 9 6 6m0-6-6 6"/></>, cc: <><rect x="2" y="4" width="20" height="16" rx="3"/><path d="M10 9a3 3 0 1 0 0 6m9-6a3 3 0 1 0 0 6"/></>, fullscreen: <path d="M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6"/> }
   return <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">{paths[name]}</svg>
 }
 
 // State comes from the mounted media element, including native/fullscreen actions.
-export default function RecordingControls({ videoRef, currentMs, durationMs, onSeek, formatClock, onTranscript }) {
+export default function RecordingControls({ videoRef, currentMs, durationMs, onSeek, formatClock, onTranscript, nextClip, onSelectClip, activeClipId }) {
+  const nextHint = nextClip ? `Next clip · ${nextClip.label} · ${nextClip.title}`
+    : activeClipId ? 'Last clip in this annotation' : 'Select an annotation to skip between clips'
   const [playing, setPlaying] = useState(false)
   const [muted, setMuted] = useState(false)
   const [captions, setCaptions] = useState(false)
@@ -51,6 +59,11 @@ export default function RecordingControls({ videoRef, currentMs, durationMs, onS
         try { if (video.paused) await video.play(); else video.pause(); setError('') }
         catch { setError('Playback could not start. Try Play again.') }
       }}><Icon name={playing ? 'pause' : 'play'} /></button>
+      {onSelectClip && <button type="button" className="reader-next-clip" aria-label="Next clip"
+        title={nextHint} aria-description={nextHint} aria-disabled={!nextClip}
+        onClick={() => { if (nextClip) onSelectClip(nextClip.id) }}>
+        <Icon name="next" />
+      </button>}
       <time>{formatClock(currentMs)}</time>
       <input type="range" aria-label="Seek recording" step={1000} aria-valuetext={`${formatClock(currentMs)} of ${formatClock(durationMs)}`} min="0" max={durationMs || 1} value={Math.min(currentMs, durationMs || 1)} disabled={!durationMs} onChange={(event) => onSeek({ seekMs: Number(event.target.value), source: 'transport' })} />
       <time>{formatClock(durationMs)}</time>

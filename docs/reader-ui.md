@@ -4,13 +4,13 @@ Search results group object identity, timestamp, transcript excerpt and the evid
 
 Evidence pairs the object with its recording and places the selected passage beneath both media. Phone layouts retain deliberate model loading; short landscape keeps simultaneous comparison with a full passage reader. Desktop viewer height follows the recording and its controls. Enlargement preserves the mounted Canvas through modal entry, exit and rotation.
 
-An explicit annotation, clip or transcript selection captures a passage snapshot. Playback and transport seeking preserve that snapshot and its spatial annotation. Scrubbing cancels guided playback boundaries while the current-time clip highlight follows the recording. Passage citations use complete overlapping transcript lines, their recording identity and ordered public timeline participant/date associations. Attribution remains qualified as session-timeline information. Related interpretations remain individually selectable.
+Select an annotation to play its clips in order. Next clip moves within that sequence. The passage, transcript and citation follow playback. Pin holds the text and citation while playback moves on. Unpin returns to the current clip. Scrubbing ends guided playback. The 3D viewer stays mounted and retains the reader’s zoom.
 
-Copy passage, Copy citation and Copy passage link have separate payloads. Passage links restore the selected start time; the existing playback-link action uses the current playhead. Links preserve the established URL contract and restore a start location rather than encoding a complete selected range. Clipboard failure provides a selectable manual-copy field.
+Transcript locates the selected lines. Copy link saves the evidence location. Cite opens a choice of citation styles with a preview and a single copy action. The reference includes a time range and stable link. Read the spoken words in the passage itself. If clipboard access fails, select and copy the text manually.
 
 Published timed transcript lines supply a WebVTT caption track. Deployments with a Content Security Policy must permit `blob:` caption/media URLs in the applicable media policy. The interface preserves source-provided text and makes no additional transcription-review or speaker-verification claim.
 
-The change uses existing public API contracts and requires no database migration or dependency update. Site homepages, branding, collection assets and operational configuration remain deployment concerns.
+The public gallery requests up to twelve objects and falls back to three on earlier servers. Optional counts come from the public manifest. On objects with several recordings the server supplies a public recording identifier per clip. The reader checks each recording against the selected object and model before switching the player, captions and credits together. The changes require no database migration.
 
 From `apps/web`, run the normal checks:
 

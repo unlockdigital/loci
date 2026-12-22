@@ -86,3 +86,22 @@ test('known timeline identity with unknown date stays qualified and receives no 
   assert.match(result.attribution, /Date unavailable/)
   assert.equal(result.provenance.label, 'Published transcript')
 })
+
+test('a held clip preserves overlapping lines and exact bounds without assigning adjacent speakers', () => {
+  const result = select({ clipId: 'c', holdAttribution: true,
+    timeline: [record('A', 0, 1000), record('B', 1000, null)] })
+  assert.equal(result.text, rows.map(row => row.text).slice(0, 2).join(' '))
+  assert.deepEqual([result.startMs, result.endMs], [500, 2000])
+  assert.equal(result.url, 'clip/fixture-video?t=500')
+  assert.deepEqual(result.participantPairs, [])
+  assert.match(result.attribution, /under review/)
+})
+
+test('clip pins preserve both route identities and point pins preserve the recording time', () => {
+  const clip = select({ clipId: 'clip-b', annotationId: 'pin-a', buildUrl: focus => focus })
+  assert.deepEqual(clip.url, { source: 'clip', clipId: 'clip-b', annotationId: 'pin-a', videoId: 'fixture-video', seekMs: 500 })
+  const point = select({ exactLine: rows[1], buildUrl: focus => focus })
+  assert.equal(point.url.source, 'video')
+  assert.equal(point.url.clipId, null)
+  assert.equal(point.url.seekMs, 1000)
+})

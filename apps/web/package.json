@@ -1,7 +1,7 @@
 {
   "name": "loci-web",
   "private": true,
-  "version": "0.3.0",
+  "version": "0.3.2",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -27,14 +27,14 @@
   "devDependencies": {
     "@vitejs/plugin-react": "^4.3.4",
     "playwright": "^1.58.2",
-    "vite": "^6.4.5"
+    "vite": "^6.4.6"
   },
   "overrides": {
     "@babel/core": "7.29.7",
     "@sentry/bundler-plugin-core": {
       "glob": {
-        ".": "14.0.2",
-        "minimatch": "11.0.1"
+        ".": "14.0.9",
+        "minimatch": "11.0.19"
       }
     },
     "brace-expansion": "5.0.12",

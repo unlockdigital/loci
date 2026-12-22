@@ -4,6 +4,7 @@ import MomentRail from './MomentRail'
 import PinnedPassage from '../../reader/PinnedPassage'
 import RecordingControls, { Icon as RecordingIcon } from '../../reader/RecordingControls'
 import '../../reader/reader.css'
+import '../../reader/readerCitation.css'
 import { calculateTranscriptScrollTop } from './transcriptScroll'
 import { PUBLIC_BROWSE_PATH } from '../../lib/navigation'
 import { applyDocumentThemeChrome } from '../../lib/documentTheme'
@@ -242,7 +243,7 @@ function StudioTransport({ currentMs, durationMs, onSeek, formatClock, markers =
                   type="button"
                   className={`studio-transport-pip${isActive ? ' is-active' : ''}`}
                   style={{ left: `${pct}%` }}
-                  aria-label={`Jump to ${marker.label || 'moment'} at ${formatClock(marker.startMs)}`}
+                  aria-label={`Jump to ${marker.label || 'annotation'} at ${formatClock(marker.startMs)}`}
                   onClick={() => onSelectMarker?.(marker)}
                 />
               )
@@ -431,9 +432,9 @@ function StudioClipSequence({ clips, activeClipId, onSelect, formatClock }) {
     return null
   }
   return (
-    <section className="studio-clip-sequence" aria-label="Clips in this moment">
+    <section className="studio-clip-sequence" aria-label="Clips">
       <h2 className="studio-clip-sequence-heading">
-        Clips in this moment <span className="studio-clip-sequence-count">{clips.length}</span>
+        Clips <span className="studio-clip-sequence-count">{clips.length}</span>
       </h2>
       <div className="studio-clip-sequence-track" role="group" aria-label="Clip windows">
         {clips.map((clip) => {
@@ -446,10 +447,17 @@ function StudioClipSequence({ clips, activeClipId, onSelect, formatClock }) {
               className={`studio-clip-chip${isActive ? ' is-active' : ''}`}
               onClick={() => onSelect?.(clip.id)}
             >
-              <span className="studio-clip-chip-label">{clip.label}</span>
-              <time className="studio-clip-chip-window">
-                {formatClock(clip.startMs)}–{formatClock(clip.endMs)}
-              </time>
+              <span className="studio-clip-thumb" aria-hidden="true">
+                {clip.posterUrl ? <img key={clip.posterUrl} alt="" src={clip.posterUrl}
+                  loading="lazy" decoding="async" onError={event => { event.currentTarget.hidden = true }} /> : null}
+              </span>
+              <span className="studio-clip-details">
+                <span className="studio-clip-chip-label">{clip.label}{clip.speaker ? ` · ${clip.speaker}` : ''}</span>
+                <strong>{clip.title}</strong>
+                <span className="studio-clip-chip-window">
+                  {Math.max(1, Math.round((clip.endMs - clip.startMs) / 1000))}s · {formatClock(clip.startMs)}–{formatClock(clip.endMs)}
+                </span>
+              </span>
             </button>
           )
         })}
@@ -458,35 +466,20 @@ function StudioClipSequence({ clips, activeClipId, onSelect, formatClock }) {
   )
 }
 
-// Slim, persistent contextual cue between the stage and the timeline. Never
-// overlays a viewer; teaches the annotation→video interaction in context and,
-// once a moment is playing, reflects it while keeping the discoverability line.
-function StudioInteractionHint({ activeMoment, formatClock }) {
-  const watching = activeMoment && activeMoment.title
-    ? `Watching ${activeMoment.title}${Number.isFinite(activeMoment.startMs) ? ` · ${formatClock(activeMoment.startMs)}` : ''}`
-    : ''
-  return (
-    <section className="studio-interaction-hint" aria-live="polite">
-      {watching ? <span className="studio-interaction-hint-watching">{watching}</span> : null}
-      <span className="studio-interaction-hint-cue">
-        Click an annotation on the object to watch its video moment.
-      </span>
-    </section>
-  )
-}
-
 export default function StudioShell({
   mainContentId,
   readerSelection = null,
-  readerSelectionRevision,
+  citationTools,
   onSelectRelatedPassage,
+  prepareTranscript,
   onSelectRelatedChoice,
-  onUnpinPassage,
-  onReplayPassage,
+  passagePinned,
+  onTogglePin,
+  onReadingChange,
   relatedChoices,
   videoRef,
   modelDeferred = false,
-  playbackAttribution = '',
+  playbackNotice = '',
   videoError = '',
   autoScrollOnLoad = false,
   objectTitle,
@@ -494,11 +487,9 @@ export default function StudioShell({
   objectExternalUrl = '',
   projectName = '',
   onReturnHome,
-  citeSlot = null,
   videoTitle,
   modelSlot,
   videoSlot,
-  activeMoment = null,
   currentMs = 0,
   durationMs = 0,
   onSeek,
@@ -510,38 +501,20 @@ export default function StudioShell({
   selectedRailItemId = '',
   onSelectRailItem,
   clipSequence = [],
+  nextClip = null,
   activeClipId = '',
   onSelectClip,
   searchSlot = null,
-  overlaySlot = null,
 }) {
   const { mode, palette, selectMode } = useStudioTheme()
   const { view, selectView } = useStudioView()
   const reducedMotion = usePrefersReducedMotion()
-  const [pinned, setPinned] = useState(readerSelection)
+  const [playing, setPlaying] = useState(false)
   const [pinHeight, setPinHeight] = useState(0)
-  const [mediaHeight, setMediaHeight] = useState(0)
-  const videoPanelRef = useRef(null)
   const enlargeButtonRef = useRef(null)
   const [modelEnlarged, setModelEnlarged] = useState(false)
   const modelPanelRef = useRef(null)
   const transcriptRef = useRef(null)
-  const selectionKey = readerSelection?.key || ''
-  useEffect(() => { setPinned(readerSelection) }, [selectionKey, readerSelectionRevision])
-  useEffect(() => {
-    const panel = videoPanelRef.current
-    if (!panel) return undefined
-    const measure = () => {
-      const heading = panel.querySelector('.reader-panel-heading')
-      const height = panel.getBoundingClientRect().height - (heading?.getBoundingClientRect().height || 0)
-      setMediaHeight(height > 0 ? height : 0)
-    }
-    const observer = new ResizeObserver(measure)
-    observer.observe(panel)
-    for (const child of panel.children) observer.observe(child)
-    measure()
-    return () => observer.disconnect()
-  }, [videoRef])
   // An always-mounted nonmodal dialog enters the top layer without reparenting Canvas.
   function enlargeModel() {
     const panel = modelPanelRef.current
@@ -557,19 +530,24 @@ export default function StudioShell({
     if (restoreFocus) enlargeButtonRef.current?.focus()
   }
   function navigateTranscript() {
+    const targetSegments = prepareTranscript?.() || transcriptSegments
     if (modelPanelRef.current?.matches(':modal')) reduceModel(false)
     requestAnimationFrame(() => requestAnimationFrame(() => {
       const rows = transcriptRef.current?.querySelectorAll('.studio-transcript-line') || []
-      const selected = transcriptSegments.findIndex(segment => Number(segment.start_ms) === pinned?.startMs)
+      const start = readerSelection?.startMs ?? currentMs
+      // A clip cut can fall between two cues or inside the opening cue.
+      const selected = targetSegments.findIndex(segment =>
+        Number(segment.end_ms) > start && (readerSelection?.endMs == null || Number(segment.start_ms) < readerSelection.endMs))
       const destination = rows[selected] || transcriptRef.current?.querySelector('.studio-transcript-heading')
       if (destination) { if (destination.tagName !== 'BUTTON') destination.tabIndex = -1; destination.focus({ preventScroll: true }); destination.scrollIntoView({ block: 'center' }) }
     }))
   }
   const passageProps = {
-    selection: pinned ? { ...pinned, relatedChoices: pinned.relatedChoices || relatedChoices } : null, currentMs, formatClock,
-    onReplay: () => onReplayPassage ? onReplayPassage() : handleSeek({ seekMs: pinned.startMs, source: 'transport' }),
-    onTranscript: navigateTranscript,
-    onUnpin: () => { setPinned(null); onUnpinPassage?.() }, onSelectRelated: onSelectRelatedPassage || onSelectRelatedChoice,
+    selection: readerSelection ? { ...readerSelection, relatedChoices: readerSelection.relatedChoices || relatedChoices } : null, formatClock,
+    citationTools,
+    onTranscript: transcriptSegments.length ? navigateTranscript : undefined,
+    pinned: passagePinned, playing, onTogglePin, onReadingChange,
+    onSelectRelated: onSelectRelatedPassage || onSelectRelatedChoice,
   }
   const handleSeek = useCallback(
     (target) => {
@@ -584,7 +562,7 @@ export default function StudioShell({
     <main
       id={mainContentId}
       tabIndex={-1}
-      style={{ '--reader-pin-height': `${pinHeight}px`, '--reader-media-height': mediaHeight ? `${mediaHeight}px` : undefined }}
+      style={{ '--reader-pin-height': `${pinHeight}px` }}
       className="studio-shell reader-surface skip-link-target"
       data-studio-theme={palette}
       data-studio-theme-mode={mode}
@@ -627,7 +605,7 @@ export default function StudioShell({
             <details className="reader-menu"><summary>More</summary><div className="reader-menu-body">
               <ViewSegmentedControl view={view} onSelect={selectView} />
               <ObjectDescriptionDisclosure summary={objectSummary} externalUrl={objectExternalUrl} />
-              {searchSlot ? <details><summary>Search recorded moments</summary>{searchSlot}</details> : null}
+              {searchSlot ? <details><summary>Search transcripts</summary>{searchSlot}</details> : null}
             </div></details>
             <ThemeToggleButton palette={palette} onSelect={selectMode} />
           </div>
@@ -638,12 +616,16 @@ export default function StudioShell({
         <dialog open className={`studio-object-panel reader-model-dialog${modelEnlarged ? ' reader-model-enlarged' : ''}`} aria-label="3D object view" ref={modelPanelRef} onCancel={(event) => { if (event.target === event.currentTarget) { event.preventDefault(); reduceModel() } }}>
           <div className="reader-panel-heading"><span>3D object</span></div>
           <div className="reader-model-wrapper"><button ref={enlargeButtonRef} type="button" disabled={modelDeferred} className="reader-enlarge-model" aria-label={modelEnlarged ? 'Close enlarged 3D' : 'Enlarge 3D'} title={modelEnlarged ? 'Exit fullscreen 3D' : 'Fullscreen 3D'} onPointerDown={event => event.stopPropagation()} onClick={() => modelEnlarged ? reduceModel() : enlargeModel()}><RecordingIcon name="fullscreen" /></button>
-          <div className="studio-panel-surface studio-object-surface" data-deferred={modelDeferred}>
+          <div className="studio-panel-surface studio-object-surface" data-model-deferred={modelDeferred}>
             {modelSlot}
           </div></div>
-          <div className="reader-model-passage"><PinnedPassage {...passageProps} /></div>
+          <div className="reader-model-passage">{modelEnlarged && <PinnedPassage {...passageProps} />}</div>
         </dialog>
-        <div ref={videoPanelRef} className="studio-video-panel" aria-label={objectTitle ? `Session video for ${objectTitle}` : 'Session video'}>
+        <div className="studio-video-panel"
+          onPlayingCapture={() => setPlaying(true)}
+          onPauseCapture={() => setPlaying(false)}
+          onEndedCapture={() => setPlaying(false)}
+          aria-label={objectTitle ? `Session video for ${objectTitle}` : 'Session video'}>
           <div className="reader-panel-heading"><span>Session recording</span></div>
           <div className="studio-panel-surface studio-video-surface">
             {videoSlot || (
@@ -653,16 +635,17 @@ export default function StudioShell({
               </div>
             )}
           </div>
-          {videoSlot && videoRef ? <RecordingControls videoRef={videoRef} currentMs={currentMs} durationMs={durationMs} onSeek={handleSeek} formatClock={formatClock} onTranscript={transcriptSegments.length ? navigateTranscript : undefined} /> : null}
+          {videoSlot && videoRef ? (
+            <RecordingControls videoRef={videoRef} currentMs={currentMs} durationMs={durationMs}
+              onSeek={handleSeek} formatClock={formatClock}
+              onTranscript={transcriptSegments.length ? navigateTranscript : undefined}
+              nextClip={nextClip} onSelectClip={onSelectClip} activeClipId={activeClipId} />
+          ) : null}
           {videoError ? <div role="alert"><p>{videoError}</p><button type="button" onClick={() => videoRef.current?.load()}>Retry recording</button></div> : null}
+          {playbackNotice && !videoError ? <p role="status">{playbackNotice}</p> : null}
         </div>
-        <PinnedPassage {...passageProps} floating onHeight={setPinHeight} />
+        <PinnedPassage {...passageProps} active={!modelEnlarged} floating onHeight={setPinHeight} />
       </section>
-
-      <details className="reader-playback-context"><summary>Playback citation &amp; context</summary><div className="studio-moment-bar">
-        <StudioInteractionHint activeMoment={activeMoment} formatClock={formatClock} />
-        {citeSlot ? <div className="studio-cite-slot">{citeSlot}</div> : null}
-      </div></details>
 
       {videoSlot ? (
         <StudioTransport
@@ -703,10 +686,6 @@ export default function StudioShell({
       />
 
       </div>
-      {/* Overlays (citation dialog + copy feedback) render INSIDE the shell so the
-          studio palette (data-studio-theme) cascades to them (review #9). Their
-          own position:fixed still floats them above the page. */}
-      {overlaySlot}
     </main>
   )
 }

@@ -1,5 +1,21 @@
 # Changelog
 
+## v0.3.2
+
+- Updated the web dependency lockfile to cross-spawn 7.1.2, glob 14.0.9, minimatch 11.0.19 and semver 6.3.2 to address dependency advisories. Updated the supporting matcher and synchronized the dependency notices.
+- Included the Vite 6.4.6 development server fix from [PR #21](https://github.com/3dhlab/loci/pull/21).
+- Simplified the repository layout in [PR #20](https://github.com/3dhlab/loci/pull/20). The [demo guide](demo.md) and [licensing records](licensing/README.md) are under docs. Scripts that enable the optional [authoring console](demo-authoring.md) should use `scripts/demo/compose.authoring.yml` in place of `docker-compose.authoring.yml`.
+
+To upgrade from v0.3.1, preserve your environment file and data volumes, back up the database and media, and follow the [upgrade guide](demo.md#upgrade-an-existing-installation) to rebuild the web and API images. No schema migration or data refresh is required.
+
+## v0.3.1
+
+- Updated Pillow to 13.0.0 and FastEmbed to 0.9.1 for the [TIFF/EXIF](https://github.com/python-pillow/Pillow/security/advisories/GHSA-wqgw-9xfh-qf2g) and [bundled OpenJPEG](https://github.com/python-pillow/Pillow/security/advisories/GHSA-78g4-xqwv-q3g8) advisories. Updated the dependency notices and added generated image compatibility tests. Unlock Digital contributed the patch in [PR #18](https://github.com/3dhlab/loci/pull/18).
+- Pinned the browser CI jobs to Ubuntu 24.04 for the Playwright version used in this release.
+- Added the [development roadmap](roadmap.md) to the documentation index.
+
+To upgrade from v0.3.0, back up the database and media, retain `.env` and existing volumes, and rebuild and recreate the API container from v0.3.1. The release adds no schema migration. The supported Docker build uses Python 3.12 and installs the published Pillow wheel containing the OpenJPEG fix. An install without a compatible wheel fails. For a custom source build, verify the linked OpenJPEG fix separately. See the [upgrade guide](demo.md#upgrade-an-existing-installation).
+
 ## v0.3.0
 
 - Updated Vite to 6.4.5 for the development-server denied-file query bypass, and scoped Sentry's file-matching dependencies to glob 14.0.2 and minimatch 11.0.1. Matching lockfile and license records are included.
@@ -8,15 +24,15 @@
 - Added frozen public citation-attribution and media identities, generation-aware video playback, and required destination/HTTP readback before the protocol reports publication success. Repaired transcript child re-ingest ordering, standalone model registration, target-limit recovery, reconciliation leases and retry cooldowns.
 - Restored inline hosted-walkthrough playback and its attachment provenance. Reorganized installation, validation, community and licensing documentation while preserving both walkthroughs, generated-sample terms, third-party notices and research-media permissions.
 
-Remote sync admission now returns **202 queued** and requires an `Idempotency-Key`, including on the older `/sync` URL. Source API, publication worker and destination need compatible code and migration `20261103_0037`. Back up the database and media, preserve `.env` and volumes, rebuild the applicable images, and follow the [upgrade and rollback guide](docs/durable-publication.md#upgrade-rollback-and-acceptance). Publication history requires retaining the additive schema and receipts during code rollback; a populated history cannot be downgraded away. Legacy `PublicationManifest` current/projected pointers are not updated by the new ledger.
+Remote sync admission now returns **202 queued** and requires an `Idempotency-Key`, including on the older `/sync` URL. Source API, publication worker and destination need compatible code and migration `20261103_0037`. Back up the database and media, preserve `.env` and volumes, rebuild the applicable images, and follow the [upgrade and rollback guide](durable-publication.md#upgrade-rollback-and-acceptance). Publication history requires retaining the additive schema and receipts during code rollback; a populated history cannot be downgraded away. Legacy `PublicationManifest` current/projected pointers are not updated by the new ledger.
 
-Validation covers the generated local demo and single-range visual authoring, web/browser contract checks, and real PostgreSQL/Redis component cases. Production worker CLI/fork lifecycle, real two-sided SSH and multiple-generation HTTP delivery, combined browser recovery, and larger-collection stress acceptance remain undemonstrated. Empty-database migration cycles and refusal to downgrade populated publication history are tested. Application/code rollback with retained history remains unvalidated, including older API/worker versions reading new jobs, generations and media. Compatibility with external consumers of legacy `PublicationManifest` current/projected pointers is also unproved. Turnkey institutional private-to-public deployment is a next-release goal. This release documents the implemented protocols and their limits; it does not update a hosted installation. See the [validation guide](docs/validation.md) for reproducible checks and their boundaries.
+Validation covers the generated local demo and single-range visual authoring, web/browser contract checks, and real PostgreSQL/Redis component cases. Production worker CLI/fork lifecycle, real two-sided SSH and multiple-generation HTTP delivery, combined browser recovery, and larger-collection stress acceptance remain undemonstrated. Empty-database migration cycles and refusal to downgrade populated publication history are tested. Application/code rollback with retained history remains unvalidated, including older API/worker versions reading new jobs, generations and media. Compatibility with external consumers of legacy `PublicationManifest` current/projected pointers is also unproved. Turnkey institutional private-to-public deployment is a next-release goal. This release documents the implemented protocols and their limits; it does not update a hosted installation. See the [validation guide](validation.md) for reproducible checks and their boundaries.
 
 ## v0.2.1
 
 - Repaired the public search response wrapper and made loading, error, empty, and results states exclusive. Added brief collection and 3D viewer guidance.
 - Added configurable public sitemap generation for the homepage and object browser, with a matching sitemap entry in `robots.txt`.
-- Added runtime filesystem capacity reporting and a privacy-limited public reader probe. See the [operations guide](docs/operations.md).
+- Added runtime filesystem capacity reporting and a privacy-limited public reader probe. See the [operations guide](operations.md).
 - Pinned the transitive `source-map-js` build dependency to patched version 1.2.2.
 - Updated Vite to 6.4.4 with matching lockfile and dependency notices; corrected public search regression assertions and health-route authentication guidance.
 - Refreshed Unlock Digital's hosted walkthrough to the approved 50.1-second cut, with clearer captions, pacing, citation steps and closing invitation. Its presentation permission and no-reuse terms remain unchanged.
