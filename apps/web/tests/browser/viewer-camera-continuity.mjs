@@ -142,14 +142,28 @@ try {
       `Direct pin must preserve the manually chosen camera (${reducedMotion}): ${largestDirectSelectionChange}`)
     assert.deepEqual(errors, [])
     await page.screenshot({ path: resolve(artifacts, `direct-pin-${reducedMotion}.png`) })
-    // Re-select the SAME annotation through the rail: an intentional navigation
-    // must request framing even though its annotation ID has not changed.
+    // Rail selection restarts the sequence. A visible detail can stay still.
+    // Any required pan or rotation must retain the reader's zoom throughout.
+    const railStart = await page.evaluate(() => window.cameraContinuityViews.length)
     await page.locator('.studio-rail-item').filter({ hasText: 'Compare two sections' }).click()
-    await page.waitForFunction(({ pose }) => {
-      const current = window.cameraContinuityViews.at(-1)
-      return current && ['position', 'target'].some(key => current[key].some((v, i) => Math.abs(v - pose[key][i]) > .05))
-    }, { pose: sequenceManualPose })
-    const railPose = await page.evaluate(() => window.cameraContinuityViews.at(-1))
+    await page.waitForFunction(() => {
+      const video = document.querySelector('video.evidence-video-element')
+      return video && !video.paused && !video.seeking && video.currentTime < 4
+    })
+    const railPose = await settledCamera(page)
+    const radius = p => Math.hypot(...p.position.map((v, i) => v - p.target[i]))
+    const railViews = await page.evaluate(start => window.cameraContinuityViews.slice(start), railStart)
+    for (const frame of [...railViews, railPose]) {
+      assert.ok(Math.abs(radius(frame) / radius(sequenceManualPose) - 1) < .005,
+        'Selecting from the rail keeps the camera distance within 0.5%')
+    }
+    assert.equal(await pin.getAttribute('aria-current'), 'true')
+    assert.ok(await pin.evaluate(node => {
+      const bounds = node.closest('.model-canvas-shell').getBoundingClientRect()
+      const detail = node.getBoundingClientRect()
+      return detail.right > bounds.left && detail.left < bounds.right &&
+        detail.bottom > bounds.top && detail.top < bounds.bottom
+    }), 'The selected detail remains visible')
     // Scrubbing during a live guided window disarms its boundary enforcement.
     const guidedSinglePin = stage.getByRole('button', { name: 'Top edge', exact: true })
     await page.waitForFunction(() => {
@@ -159,9 +173,7 @@ try {
       return media && !media.paused && media.currentTime >= 10 && media.currentTime < 11.5
         && secondClip?.getAttribute('aria-pressed') === 'true'
     }, null, { timeout: 15000 })
-    // Rail framing resumes the viewer's intentional ambient sway, so the pin
-    // may keep moving in ordinary-motion mode. Exercise its native keyboard
-    // activation here; a mouse click's stability wait is inappropriate for it.
+    // Also cover native keyboard activation while the previous recording plays.
     await guidedSinglePin.waitFor({ state: 'visible' })
     await guidedSinglePin.press('Enter')
     await page.waitForFunction(() => {
